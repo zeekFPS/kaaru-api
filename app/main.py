@@ -44,7 +44,7 @@ log = logging.getLogger("kaaru.api")
 
 app = FastAPI(
     title="Kaaru",
-    version="1.0.0",
+    version=os.getenv("APP_VERSION", "1.0.0"),
     description="QR codes personnalisables et dynamiques, avec statistiques de scan.",
 )
 
