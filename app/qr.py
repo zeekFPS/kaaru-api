@@ -4,10 +4,9 @@ Regle du projet : un QR n'est considere comme genere que s'il a ete *decode*
 par un lecteur reel, a pleine resolution ET a la taille d'une capture de
 telephone (~300 px). Le rendu ne prouve rien, le decodage prouve tout.
 
-Le serveur ne cherche pas a imiter tous les styles : les formes arrondies et
-les degrades sont rendus cote navigateur par qr-code-styling, ou la latence
-n'existe pas. Ici on garantit un rendu deterministe, testable en CI, exportable
-en PNG et SVG.
+Les formes de modules et les degrades sont rendus ici (qr_render.py), pas
+seulement dans l'apercu du navigateur : un style choisi doit se retrouver a
+l'identique dans le PNG et le SVG livres.
 """
 
 from __future__ import annotations
@@ -20,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pyzbar.pyzbar import decode as zbar_decode
 
 from .models import QrStyle
+from .qr_render import QUIET_ZONE, Paint, _in_finder, finder_origins, matrix, render_modules
 
 # Taille de reference d'une capture de telephone sur un ecran de 6 pouces.
 CAPTURE_SIZE_PX = 300
@@ -68,7 +68,7 @@ def _logo_size(style: QrStyle, side: int) -> int:
     return int(side * style.logo.size)
 
 
-def _paint_logo(image: Image.Image, logo: bytes, style: QrStyle) -> None:
+def _paint_logo(image: Image.Image, logo: bytes, style: QrStyle, already_excavated: bool = False) -> None:
     side = image.size[0]
     target = _logo_size(style, side)
     if target <= 0:
@@ -82,7 +82,7 @@ def _paint_logo(image: Image.Image, logo: bytes, style: QrStyle) -> None:
     half = target // 2 + pad
     draw = ImageDraw.Draw(image, "RGBA")
 
-    if style.logo.excavate:
+    if style.logo.excavate and not already_excavated:
         # On nettoie les modules sous le logo : sans cela, les bords du logo se
         # melangent aux modules et la redondance ne suffit plus.
         draw.rounded_rectangle(
@@ -106,8 +106,8 @@ def _paint_frame(image: Image.Image, style: QrStyle) -> Image.Image:
 
     side = image.size[0]
     bar_h = max(28, int(side * 0.16))
-    canvas = Image.new("RGB", (side, side + bar_h), style.background.color)
-    canvas.paste(image.convert("RGB"), (0, 0))
+    canvas = Image.new("RGBA", (side, side + bar_h), style.background.color)
+    canvas.paste(image, (0, 0))
     draw = ImageDraw.Draw(canvas)
 
     draw.rectangle([0, side, side, side + bar_h], fill=style.frame.color)
@@ -139,29 +139,22 @@ def render_png(
     """Rend un PNG. La cible encodee doit toujours etre une URL courte."""
 
     size_px = max(160, min(size_px, 2000))
-    qr = segno.make(payload, error="h", micro=False)
     modules = _symbol_modules(payload)
     # border=4 : quiet zone minimale exigee par la norme, jamais croissee.
     scale = max(2, round(size_px / (modules + 8)))
 
-    buf = io.BytesIO()
-    qr.save(
-        buf,
-        kind="png",
-        scale=scale,
-        border=4,
-        dark=style.dots.color,
-        light=style.background.color,
-    )
-    buf.seek(0)
-    image = Image.open(buf).convert("RGBA")
+    # Formes et degrade sont rendus ici, pas seulement dans l'apercu : le
+    # fichier livre doit etre identique a ce que l'utilisateur a choisi.
+    cutout = round(modules * style.logo.size / 2) + 1 if (style.logo.enabled and logo) else 0
+    image = render_modules(payload, style, scale, logo_cutout=cutout).convert("RGBA")
 
     if style.logo.enabled and logo:
-        _paint_logo(image, logo, style)
+        _paint_logo(image, logo, style, already_excavated=bool(cutout))
 
     image = _paint_frame(image, style)
+    # RGBA : le logo peut porter de la transparence, on ne l'aplatit pas.
     out = io.BytesIO()
-    image.convert("RGB").save(out, format="PNG", optimize=True)
+    image.save(out, format="PNG", optimize=True)
     return out.getvalue()
 
 
@@ -172,20 +165,61 @@ def render_svg(payload: str, style: QrStyle, scale: int = 12) -> str:
     vectoriel, ce qui est exactement ce qu'imprime une imprimeur.
     """
 
-    buf = io.BytesIO()
-    segno.make(payload, error="h", micro=False).save(
-        buf,
-        kind="svg",
-        scale=max(1, scale),
-        border=4,
-        dark=style.dots.color,
-        light=style.background.color,
-        xmldecl=False,
-        svgclass=None,
-        lineclass=None,
-        omitsize=False,
-    )
-    return buf.getvalue().decode("utf-8")
+    grid = matrix(payload)
+    modules = len(grid)
+    unit = max(1, int(scale))
+    side = (modules + 2 * QUIET_ZONE) * unit
+    offset = QUIET_ZONE * unit
+    paint = Paint(style, modules)
+    eye_color = style.corners.color or style.dots.color
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{side}" height="{side}" '
+        f'viewBox="0 0 {side} {side}" shape-rendering="crispEdges">',
+        f'<rect width="{side}" height="{side}" fill="{style.background.color}"/>',
+    ]
+    for row, line in enumerate(grid):
+        for col, dark in enumerate(line):
+            if not dark or _in_finder(col, row, modules):
+                continue
+            rgb = paint.at(col, row)
+            color = f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+            x = offset + col * unit
+            y = offset + row * unit
+            if style.dots.type == "dots":
+                r = unit / 2
+                parts.append(f'<circle cx="{x + r}" cy="{y + r}" r="{r * 0.86:.2f}" fill="{color}"/>')
+            elif style.dots.type == "rounded":
+                radius = f"{unit * 0.3:.2f}"
+                parts.append(f'<rect x="{x}" y="{y}" width="{unit}" height="{unit}" rx="{radius}" fill="{color}"/>')
+            elif style.dots.type == "extra-rounded":
+                r = unit / 2
+                parts.append(f'<circle cx="{x + r}" cy="{y + r}" r="{r:.2f}" fill="{color}"/>')
+            elif style.dots.type == "classy":
+                parts.append(
+                    f'<path d="M{x} {y + unit} V{y + unit * 0.45} Q{x} {y} {x + unit * 0.45} {y} '
+                    f'H{x + unit} V{y + unit} Z" fill="{color}"/>'
+                )
+            elif style.dots.type == "classy-rounded":
+                parts.append(
+                    f'<path d="M{x} {y + unit} V{y + unit * 0.4} Q{x} {y} {x + unit * 0.4} {y} '
+                    f'H{x + unit} V{y + unit} Z" fill="{color}"/>'
+                )
+            else:
+                parts.append(f'<rect x="{x}" y="{y}" width="{unit}" height="{unit}" fill="{color}"/>')
+
+    for x0, y0 in finder_origins(modules):
+        x = offset + x0 * unit
+        y = offset + y0 * unit
+        parts.append(f'<path fill-rule="evenodd" fill="{eye_color}" d="'
+                     f'M{x} {y} h{7 * unit} v{7 * unit} h{-7 * unit} Z '
+                     f'M{x + unit} {y + unit} v{5 * unit} h{5 * unit} v{-5 * unit} Z"/>')
+        parts.append(
+            f'<rect x="{x + 2 * unit}" y="{y + 2 * unit}" width="{3 * unit}" height="{3 * unit}" fill="{eye_color}"/>'
+        )
+
+    parts.append("</svg>")
+    return "\n".join(parts)
 
 
 def decode_png(data: bytes) -> list[str]:
