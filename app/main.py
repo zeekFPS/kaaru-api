@@ -21,6 +21,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request,
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from .brand import mark_png, mark_svg
 from .config import get_settings
 from .models import Link, LinkCreate, LinkStats, LinkUpdate, QrStyle, VerifyResult
 from .qr import CAPTURE_SIZE_PX, MIN_CONTRAST, contrast_ratio, decode_at_capture_size, decode_png, render_svg
@@ -44,7 +45,7 @@ log = logging.getLogger("kaaru.api")
 
 app = FastAPI(
     title="Kaaru",
-    version="1.0.0",
+    version=os.getenv("APP_VERSION", "1.0.0"),
     description="QR codes personnalisables et dynamiques, avec statistiques de scan.",
 )
 
@@ -73,7 +74,20 @@ def health() -> dict:
 
 @app.get("/", include_in_schema=False)
 def editor() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> Response:
+    """Marque Kaaru, generee depuis app.brand : jamais un fichier recopie a la main."""
+
+    return Response(mark_svg("#14281d"), media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/mark.png", include_in_schema=False)
+def mark_image() -> Response:
+    return Response(mark_png(256), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 # --------------------------------------------------------------------------
