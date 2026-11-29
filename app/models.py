@@ -28,8 +28,10 @@ def _check_hex(value: str) -> str:
 
 
 class Gradient(BaseModel):
-    """Degrade sur les modules. Le serveur ne rend que le premier arret,
-    le degrade complet est rendu cote navigateur par qr-code-styling."""
+    """Degrade lineaire sur les modules, projete par le serveur.
+
+    `rotation` suit la convention visuelle des editeurs de QR : 0 va de gauche
+    a droite, 90 de haut en bas, 45 sur la diagonale descendante."""
 
     type: GradientType = "linear"
     rotation: int = Field(default=0, ge=0, le=360)
