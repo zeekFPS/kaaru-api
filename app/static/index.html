@@ -563,7 +563,7 @@
           <div class="figures">
             <div><span class="num" id="l-total">0</span><span class="lbl">au total</span></div>
             <div><span class="num" id="l-today">0</span><span class="lbl">aujourd'hui</span></div>
-            <div><span class="num" id="l-days">0</span><span class="lbl">jours actifs</span></div>
+            <div><span class="num" id="l-days">0</span><span class="lbl">jour actif</span></div>
           </div>
           <div class="spark" id="l-spark" aria-hidden="true"></div>
           <div class="axis"><span id="l-axis-start"></span><span id="l-axis-end"></span></div>
@@ -811,6 +811,8 @@
     $("l-total").textContent = stats.total_scans;
     $("l-today").textContent = byDay.get(today) || 0;
     $("l-days").textContent = stats.per_day.length;
+    document.querySelectorAll(".figures .lbl")[2].textContent =
+      stats.per_day.length > 1 ? "jours actifs" : "jour actif";
 
     const days = [];
     const cursor = new Date();
