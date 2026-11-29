@@ -49,7 +49,9 @@ def run_once(repo: Repository | None = None, max_messages: int = 32) -> int:
             # visibility timeout, donc aucun scan n'est perdu.
             log.exception("echec d'agregation pour %s", event.slug)
             continue
-        deleter = getattr(raw, "delete", None)
+        # Le depot memoire rend `None`, Azure un objet appelable qui supprime
+        # le message cote client ; on accepte les deux formes.
+        deleter = raw if callable(raw) else getattr(raw, "delete", None)
         if callable(deleter):
             deleter()
     return processed
