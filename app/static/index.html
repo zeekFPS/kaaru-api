@@ -1,507 +1,1071 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Kaaru · QR codes personnalisables et dynamiques</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaaru · liens dynamiques</title>
+<meta name="description" content="Kaaru transforme une adresse en lien court et dessine le QR code qui va avec. La destination change, le code imprimé reste valable.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
   :root {
-    --ink: #0f172a;
-    --muted: #64748b;
-    --line: #e2e8f0;
-    --bg: #f8fafc;
-    --card: #ffffff;
-    --accent: #4f46e5;
-    --accent-ink: #ffffff;
-    --danger: #dc2626;
-    --ok: #059669;
-    --radius: 14px;
+    --paper: #f6f2e7;
+    --paper-lift: #fbf8f0;
+    --ink: #191c18;
+    --ink-soft: #4c4b43;
+    --ink-faint: #7d7a6d;
+    --green: #1c4034;
+    --green-lit: #2b5b48;
+    --line: #dfd8c7;
+    --line-hard: #c9c0aa;
+    --alarm: #8c2f21;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: ui-sans-serif, -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
   }
+
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
+  /* Un display explicite annule l'attribut hidden : on le rend prioritaire. */
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+
   body {
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: radial-gradient(1200px 600px at 15% -10%, #eef2ff 0%, transparent 60%), var(--bg);
+    margin: 0;
+    background: var(--paper);
     color: var(--ink);
-    line-height: 1.5;
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }
-  header {
-    max-width: 1180px; margin: 0 auto; padding: 28px 24px 8px;
-    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+
+  /* Grain de papier : 3 % d'opacite. Invisible sur une capture, suffisant pour
+     que les aplats ne paraissent pas sortis d'un gabarit. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
   }
-  .logo { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
-  .logo span { color: var(--accent); }
-  .tagline { color: var(--muted); font-size: 14px; }
-  header nav { margin-left: auto; font-size: 13px; }
-  header nav a { color: var(--muted); text-decoration: none; margin-left: 16px; }
-  header nav a:hover { color: var(--accent); }
-  main {
-    max-width: 1180px; margin: 0 auto; padding: 12px 24px 64px;
-    display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px;
-    align-items: start;
+
+  .wrap { width: min(1180px, calc(100% - 3rem)); margin: 0 auto; position: relative; z-index: 1; }
+  a { color: inherit; }
+
+  /* ---------- en-tete ---------- */
+
+  .masthead { border-bottom: 1px solid var(--line); background: rgba(246, 242, 231, 0.88); position: sticky; top: 0; z-index: 20; backdrop-filter: blur(6px); }
+  .masthead .wrap { display: flex; align-items: center; justify-content: space-between; height: 76px; gap: 2rem; }
+
+  .brand { display: inline-flex; align-items: center; gap: 0.7rem; text-decoration: none; }
+  .brand svg { width: 30px; height: 30px; color: var(--green); }
+  .brand span { font-family: var(--serif); font-size: 1.5rem; letter-spacing: -0.01em; }
+
+  nav.main { display: flex; align-items: center; gap: 1.75rem; }
+  nav.main a {
+    text-decoration: none;
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    padding: 0.35rem 0;
+    border-bottom: 1px solid transparent;
   }
-  @media (max-width: 920px) { main { grid-template-columns: 1fr; } .preview { position: static !important; } }
-  .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-    padding: 22px;
+  nav.main a:hover, nav.main a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
+
+  /* ---------- vues ---------- */
+
+  .view { display: none; }
+  .view.on { display: block; }
+
+  /* ---------- accueil ---------- */
+
+  .hero { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 4rem; padding: 5.5rem 0 4.5rem; align-items: start; }
+
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0 0 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
   }
-  .card + .card { margin-top: 18px; }
-  h2 { font-size: 15px; margin: 0 0 14px; letter-spacing: -0.01em; }
-  h2 .num {
-    display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center;
-    background: #eef2ff; color: var(--accent); border-radius: 7px; font-size: 12px; margin-right: 8px;
+  .kicker::before { content: ""; width: 28px; height: 1px; background: var(--line-hard); display: inline-block; }
+
+  h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(2.5rem, 5.2vw, 4.05rem);
+    line-height: 1.02;
+    letter-spacing: -0.022em;
+    margin: 0 0 1.75rem;
+    text-wrap: balance;
   }
-  label { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
-  input[type="text"], input[type="url"], select {
-    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
-    font-size: 14px; color: var(--ink); background: #fff; font-family: inherit;
+  h1 em { font-style: italic; color: var(--green); }
+
+  .lede { font-size: 1.0625rem; line-height: 1.65; color: var(--ink-soft); max-width: 30rem; margin: 0 0 2.25rem; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
+    font: 500 14px/1 var(--sans);
+    letter-spacing: 0.01em;
+    padding: 0.95rem 1.4rem;
+    border-radius: 2px;
+    border: 1px solid var(--green);
+    background: var(--green);
+    color: #f6f2e7;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
   }
-  input[type="text"]:focus, input[type="url"]:focus, select:focus {
-    outline: 2px solid #c7d2fe; border-color: var(--accent);
+  .btn:hover { background: var(--green-lit); border-color: var(--green-lit); }
+  .btn:disabled { opacity: 0.55; cursor: progress; }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line-hard); }
+  .btn.ghost:hover { background: rgba(28, 64, 52, 0.05); border-color: var(--ink); }
+  .btn.small { padding: 0.6rem 0.9rem; font-size: 13px; }
+
+  .specimen {
+    background: var(--paper-lift);
+    border: 1px solid var(--line);
+    padding: 1.35rem;
+    margin: 0;
+    box-shadow: 0 1px 0 rgba(25, 28, 24, 0.04), 0 18px 40px -32px rgba(25, 28, 24, 0.55);
+    transform: rotate(-0.4deg);
   }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .row + .row, .field + .field, .field + .row { margin-top: 12px; }
-  .field { margin-bottom: 12px; }
-  .swatches { display: flex; gap: 8px; align-items: center; }
+  .specimen-empty {
+    aspect-ratio: 1; display: grid; place-items: center; align-content: center; gap: 0.85rem;
+    background: #fff; border: 1px solid var(--line); color: var(--line-hard);
+  }
+  .specimen-empty svg { width: 64px; height: 64px; }
+  .specimen-empty span { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); }
+  .specimen img { display: block; width: 100%; height: auto; background: #fff; aspect-ratio: 1; object-fit: contain; }
+  .specimen .cap {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+    margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid var(--line);
+    font-size: 12px; color: var(--ink-faint);
+  }
+  .specimen .cap b { font-weight: 500; color: var(--ink-soft); font-family: var(--mono); font-size: 12px; letter-spacing: 0.02em; }
+
+  /* ---------- bibliotheque ---------- */
+
+  .section-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+    border-top: 1px solid var(--ink);
+    padding-top: 1.1rem;
+    margin-bottom: 0.5rem;
+  }
+  .section-head h2 { font-family: var(--serif); font-weight: 400; font-size: 1.6rem; margin: 0; letter-spacing: -0.01em; }
+  .section-head .count { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+  .section-head .spacer { flex: 1; }
+  .link-btn {
+    border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-faint);
+    font: 400 12px/1 var(--sans); text-decoration: underline; text-underline-offset: 3px;
+  }
+  .link-btn:hover { color: var(--ink); }
+
+  table.rows { width: 100%; border-collapse: collapse; margin-bottom: 5rem; }
+  table.rows th {
+    text-align: left; font: 500 10.5px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--ink-faint); padding: 0.9rem 1rem 0.9rem 0; border-bottom: 1px solid var(--line);
+  }
+  table.rows td { padding: 1.15rem 1rem 1.15rem 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.rows tbody tr { cursor: pointer; transition: background 120ms ease; }
+  table.rows tbody tr:hover { background: var(--paper-lift); }
+  table.rows tbody tr:hover .go { opacity: 1; transform: translateX(0); }
+  table.rows tbody tr:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+  .slug { font-family: var(--mono); font-size: 13.5px; letter-spacing: 0.01em; white-space: nowrap; }
+  .slug .r { color: var(--ink-faint); }
+  .title { font-weight: 500; font-size: 15px; }
+  .title.empty { color: var(--ink-faint); font-weight: 400; font-style: italic; }
+  .dest { color: var(--ink-soft); font-size: 13.5px; max-width: 26rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .date { font-size: 13px; color: var(--ink-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .go { opacity: 0; transform: translateX(-4px); transition: opacity 140ms ease, transform 140ms ease; color: var(--green); font-size: 14px; text-align: right; }
+  .pill { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .pill.off::before { background: var(--line-hard); }
+
+  .empty-state { padding: 2rem 0 5rem; color: var(--ink-soft); max-width: 32rem; }
+  .empty-state p { margin: 0 0 1.25rem; }
+
+  /* ---------- editeur ---------- */
+
+  .page-head { padding: 3.5rem 0 2.5rem; }
+  .page-head h1 { font-size: clamp(2rem, 3.4vw, 2.9rem); margin-bottom: 0.75rem; }
+  .page-head p { color: var(--ink-soft); margin: 0; max-width: 38rem; }
+
+  .editor { display: grid; grid-template-columns: 1fr 420px; gap: 4rem; align-items: start; padding-bottom: 5rem; }
+
+  .field { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.5rem; }
+  .field > label, .group-label {
+    font: 500 10.5px/1.4 var(--sans); letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-faint);
+  }
+  .hint { font-size: 12.5px; color: var(--ink-faint); }
+
+  input[type="url"], input[type="text"], select {
+    width: 100%;
+    background: var(--paper-lift);
+    border: 1px solid var(--line-hard);
+    border-radius: 2px;
+    padding: 0.75rem 0.8rem;
+    font: 400 15px/1.4 var(--sans);
+    color: var(--ink);
+    transition: border-color 120ms ease;
+  }
+  input:focus, select:focus, button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--green); outline-offset: 2px; border-color: var(--green);
+  }
+
+  fieldset { border: 0; margin: 0 0 1.6rem; padding: 0; }
+  fieldset legend { padding: 0; margin-bottom: 0.9rem; }
+
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+  .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+  .swatch {
+    border: 1px solid var(--line-hard); background: var(--paper-lift); border-radius: 2px;
+    padding: 0.7rem; cursor: pointer; display: flex; flex-direction: column; gap: 0.55rem; align-items: flex-start;
+    font: 400 12.5px/1 var(--sans); color: var(--ink-soft); transition: border-color 120ms ease;
+  }
+  .swatch:hover { border-color: var(--ink-faint); }
+  .swatch[aria-pressed="true"] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: #fff; }
+  .swatch .chip { width: 100%; height: 26px; border-radius: 1px; }
+
+  .color-field { display: flex; align-items: center; gap: 0.6rem; }
   input[type="color"] {
-    width: 44px; height: 38px; padding: 3px; border: 1px solid var(--line);
-    border-radius: 9px; background: #fff; cursor: pointer;
+    appearance: none; -webkit-appearance: none; border: 1px solid var(--line-hard);
+    width: 42px; height: 38px; padding: 2px; background: var(--paper-lift); border-radius: 2px; cursor: pointer;
   }
-  input[type="color"]::-webkit-color-swatch { border: none; border-radius: 6px; }
+  input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 1px; }
   input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
-  .check { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 500; color: var(--ink); }
-  .check input { width: 16px; height: 16px; accent-color: var(--accent); }
-  button {
-    font-family: inherit; font-size: 14px; font-weight: 600; border-radius: 10px;
-    border: 1px solid var(--line); background: #fff; color: var(--ink);
-    padding: 10px 16px; cursor: pointer; transition: transform .06s ease, box-shadow .15s ease;
+  .color-field input[type="text"] { font-family: var(--mono); font-size: 13px; text-transform: uppercase; }
+
+  .check { display: flex; align-items: center; gap: 0.55rem; font-size: 13.5px; color: var(--ink-soft); margin-bottom: 1rem; }
+  .check input { accent-color: var(--green); width: 15px; height: 15px; }
+
+  /* Le selecteur de fichier natif casse le rythme : on garde l'input, on
+     l'habille, et le nom du fichier reste lisible. */
+  .file { position: relative; display: flex; align-items: center; gap: 0.75rem; }
+  .file input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
   }
-  button:hover { box-shadow: 0 4px 14px rgba(15, 23, 42, .07); }
-  button:active { transform: translateY(1px); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-  button.primary:disabled { opacity: .55; cursor: not-allowed; }
-  button.ghost { font-weight: 500; }
-  .preview { position: sticky; top: 20px; }
-  .preview .stage {
-    background: #fff; border: 1px solid var(--line); border-radius: 12px;
-    padding: 18px; display: flex; align-items: center; justify-content: center; min-height: 300px;
+  .file .fake {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    border: 1px solid var(--line-hard); background: var(--paper-lift);
+    padding: 0.6rem 0.9rem; font: 400 13px/1 var(--sans); color: var(--ink);
+    border-radius: 2px; white-space: nowrap;
   }
-  .preview img { width: 100%; max-width: 340px; height: auto; display: block; border-radius: 6px; }
-  .badge {
-    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
-    padding: 4px 10px; border-radius: 999px; background: #ecfdf5; color: var(--ok);
+  .file:focus-within .fake { outline: 2px solid var(--green); outline-offset: 2px; }
+  .file .name { font-size: 12.5px; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .stage { position: sticky; top: 104px; }
+  .card {
+    background: var(--paper-lift);
+    border: 1px solid var(--line);
+    padding: 1.4rem;
+    box-shadow: 0 1px 0 rgba(25, 28, 24, 0.04), 0 22px 46px -38px rgba(25, 28, 24, 0.6);
   }
-  .badge.warn { background: #fef2f2; color: var(--danger); }
-  .badge.neutral { background: #f1f5f9; color: var(--muted); }
-  .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-  .actions .primary { flex: 1 1 100%; }
-  .error {
-    display: none; margin-top: 12px; padding: 10px 12px; border-radius: 10px;
-    background: #fef2f2; color: #991b1b; font-size: 13px; border: 1px solid #fecaca;
+  .card .qr-holder { background: #fff; border: 1px solid var(--line); aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; }
+  .card .qr-holder img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .card .qr-holder img.stale { opacity: 0.25; filter: grayscale(1); }
+  .card .qr-holder .pending { font-size: 11px; color: var(--ink-faint); letter-spacing: 0.12em; text-transform: uppercase; }
+
+  .stage-meta { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 0.9rem; font-size: 12px; color: var(--ink-faint); }
+  .badge { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 11.5px; letter-spacing: 0.04em; white-space: nowrap; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .badge.warn { color: var(--alarm); }
+  .badge.warn::before { background: var(--alarm); }
+
+  .note { margin-top: 1rem; font-size: 13px; color: var(--alarm); min-height: 1.2em; }
+  .note.info { color: var(--ink-soft); }
+
+  /* ---------- detail ---------- */
+
+  .crumb { padding: 2.5rem 0 0; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); }
+  .crumb a { text-decoration: none; border-bottom: 1px solid var(--line-hard); padding-bottom: 2px; }
+  .crumb a:hover { color: var(--ink); border-bottom-color: var(--ink); }
+
+  .detail { display: grid; grid-template-columns: 380px 1fr; gap: 4rem; padding: 1.5rem 0 5rem; align-items: start; }
+  .detail-head { padding: 2rem 0 2.5rem; border-bottom: 1px solid var(--line); margin-bottom: 2.5rem; }
+  .detail-head h1 { font-size: clamp(1.9rem, 3vw, 2.6rem); margin: 0 0 0.6rem; }
+  .detail-head .sub { color: var(--ink-faint); font-size: 13.5px; margin: 0; }
+
+  .short { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.35rem; }
+  .short code { font-family: var(--mono); font-size: 15.5px; background: var(--paper-lift); border: 1px solid var(--line); padding: 0.45rem 0.6rem; }
+
+  .meta-block { border-top: 1px solid var(--line); padding: 1.35rem 0; }
+  .meta-block.first { border-top: 1px solid var(--ink); }
+  .meta-block h3 { font: 500 10.5px/1 var(--sans); letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-faint); margin: 0 0 0.85rem; }
+  .kv { display: flex; justify-content: space-between; gap: 1rem; font-size: 13.5px; padding: 0.3rem 0; }
+  .kv span:first-child { color: var(--ink-faint); }
+  .kv span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+
+  .figures { display: flex; gap: 2.5rem; margin-bottom: 1.25rem; }
+  .figures .num { font-family: var(--serif); font-size: 2.2rem; line-height: 1; letter-spacing: -0.02em; display: block; font-variant-numeric: tabular-nums; }
+  .figures .lbl { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); }
+
+  .spark { display: flex; align-items: flex-end; gap: 3px; height: 64px; margin-top: 0.5rem; }
+  .spark .bar { flex: 1; background: var(--line-hard); min-height: 2px; position: relative; }
+  .spark .bar.has { background: var(--green); }
+  .spark .bar[data-day]:hover::after {
+    content: attr(data-day) " · " attr(data-scans); position: absolute; bottom: calc(100% + 6px); left: 50%;
+    transform: translateX(-50%); background: var(--ink); color: var(--paper); font-size: 11px; padding: 3px 6px; white-space: nowrap; border-radius: 2px; z-index: 2;
   }
-  .error.show { display: block; }
-  .result { display: none; }
-  .result.show { display: block; }
-  .shortbox {
-    display: flex; gap: 8px; align-items: center; margin: 10px 0 6px;
-    background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 10px 12px;
+  .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-faint); margin-top: 0.5rem; }
+
+  .inline-form { display: flex; gap: 0.5rem; align-items: flex-start; }
+  .inline-form input { flex: 1; }
+  .feedback { font-size: 12.5px; color: var(--green); min-height: 1.1em; margin: 0.5rem 0 0; }
+
+  footer { border-top: 1px solid var(--line); padding: 1.5rem 0 3rem; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-faint); }
+  footer a { text-decoration: none; border-bottom: 1px solid var(--line-hard); }
+  footer a:hover { color: var(--ink); }
+
+  @media (max-width: 980px) {
+    .hero { grid-template-columns: 1fr; gap: 3rem; padding: 3.5rem 0 3rem; }
+    .specimen { max-width: 320px; }
+    .editor { grid-template-columns: 1fr; gap: 2.5rem; }
+    .stage { position: static; }
+    .detail { grid-template-columns: 1fr; gap: 2.5rem; }
+    .detail .stage { max-width: 360px; }
   }
-  .shortbox code { font-size: 13.5px; overflow-wrap: anywhere; }
-  .stats {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px;
+  @media (max-width: 640px) {
+    .wrap { width: calc(100% - 2rem); }
+    .masthead .wrap { height: 64px; }
+    nav.main { gap: 1rem; }
+    nav.main a { font-size: 11px; letter-spacing: 0.06em; }
+    table.rows th:nth-child(3), table.rows td:nth-child(3) { display: none; }
+    table.rows th:nth-child(4), table.rows td:nth-child(4) { display: none; }
+    .row-2, .swatches { grid-template-columns: 1fr; }
   }
-  .stat { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  .stat b { display: block; font-size: 20px; letter-spacing: -0.02em; }
-  .stat span { font-size: 11.5px; color: var(--muted); }
-  footer { max-width: 1180px; margin: 0 auto; padding: 0 24px 40px; color: var(--muted); font-size: 12.5px; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
-  .linkish { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 13px; }
-  .linkish:hover { text-decoration: underline; }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+    .specimen { transform: none; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="logo">Kaa<span>ru</span></div>
-  <div class="tagline">Le QR qui reste modifiable après impression.</div>
-  <nav>
-    <a href="/docs">API</a>
-    <a href="#mes-liens">Mes liens</a>
-  </nav>
+
+<header class="masthead">
+  <div class="wrap">
+    <a class="brand" href="#/" aria-label="Kaaru, accueil">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="11" y="8" width="10" height="48" rx="2.5"/><path d="M21 31 43 8h12L21 43Z"/><path d="M21 33 55 56H43L21 45Z"/></g></svg>
+      <span>Kaaru</span>
+    </a>
+    <nav class="main">
+      <a href="#/" data-nav="lib">Bibliothèque</a>
+      <a href="#/new" data-nav="new">Nouveau lien</a>
+      <a href="/docs">API</a>
+    </nav>
+  </div>
 </header>
 
-<main>
-  <section>
-    <div class="card">
-      <h2><span class="num">1</span>Destination</h2>
-      <div class="field">
-        <label for="url">Lien à partager</label>
-        <input id="url" type="url" placeholder="https://exemple.fr/ma-page" value="https://junia.com" />
-        <div class="hint">Le QR encode toujours un lien court Kaaru, jamais cette URL. Tu pourras la changer plus tard sans réimprimer.</div>
+<main class="wrap">
+
+  <section class="view on" id="view-lib">
+    <div class="hero">
+      <div>
+        <p class="kicker">Liens dynamiques</p>
+        <h1>Un QR collé sur un mur ne devrait pas mourir <em>avec son adresse</em>.</h1>
+        <p class="lede">Kaaru raccourcit un lien, dessine le QR code qui va avec, et garde la main sur la destination. Le jour où la page change, le code imprimé est toujours bon.</p>
+        <div class="actions">
+          <a class="btn" href="#/new">Créer un lien</a>
+          <a class="btn ghost" href="#biblio">Voir la bibliothèque</a>
+        </div>
       </div>
-      <div class="field">
-        <label for="title">Nom interne (facultatif)</label>
-        <input id="title" type="text" placeholder="Flyer portes ouvertes" maxlength="80" />
-      </div>
+      <figure class="specimen">
+        <img id="specimen" alt="QR code du dernier lien créé" width="520" height="520" hidden>
+        <div class="specimen-empty" id="specimen-empty">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="11" y="8" width="10" height="48" rx="2.5"/><path d="M21 31 43 8h12L21 43Z"/><path d="M21 33 55 56H43L21 45Z"/></g></svg>
+          <span>aucun code encore</span>
+        </div>
+        <figcaption class="cap">
+          <span>Dernier code imprimé</span>
+          <b id="specimen-slug"></b>
+        </figcaption>
+      </figure>
     </div>
 
-    <div class="card">
-      <h2><span class="num">2</span>Apparence</h2>
-      <div class="row">
-        <div>
-          <label for="dotsType">Forme des modules</label>
-          <select id="dotsType">
-            <option value="rounded" selected>Arrondis</option>
-            <option value="square">Carrés</option>
-            <option value="dots">Points</option>
-            <option value="classy">Classy</option>
-            <option value="classy-rounded">Classy arrondis</option>
-            <option value="extra-rounded">Très arrondis</option>
-          </select>
-        </div>
-        <div>
-          <label for="cornersType">Forme des yeux</label>
-          <select id="cornersType">
-            <option value="extra-rounded" selected>Très arrondis</option>
-            <option value="square">Carrés</option>
-            <option value="dot">Ronds</option>
-          </select>
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label>Couleur des modules</label>
-          <div class="swatches">
-            <input id="dotsColor" type="color" value="#111827" />
-            <label class="check" style="margin:0"><input id="gradientOn" type="checkbox" /> Dégradé</label>
-            <input id="gradientColor" type="color" value="#4f46e5" disabled />
-          </div>
-        </div>
-        <div>
-          <label>Couleur de fond</label>
-          <div class="swatches"><input id="bgColor" type="color" value="#ffffff" /></div>
-        </div>
-      </div>
-      <div class="field" style="margin-top:14px">
-        <label for="logo">Logo central (PNG, JPEG, SVG · 2 Mo max)</label>
-        <input id="logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="font-size:13px" />
-        <div class="hint">Le fond derrière le logo est nettoyé automatiquement, et le code reste vérifié par décodage à l'export.</div>
-      </div>
-      <div class="row">
-        <div>
-          <label class="check"><input id="frameOn" type="checkbox" /> Ajouter un bandeau</label>
-          <input id="frameText" type="text" placeholder="SCANNEZ-MOI" maxlength="32" style="margin-top:8px" disabled />
-        </div>
-        <div>
-          <label>Couleur du bandeau</label>
-          <div class="swatches"><input id="frameColor" type="color" value="#4f46e5" disabled /></div>
-        </div>
-      </div>
+    <div class="section-head" id="biblio">
+      <h2>Bibliothèque</h2>
+      <span class="spacer"></span>
+      <button type="button" class="link-btn" id="toggle-inactive" hidden></button>
+      <span class="count" id="lib-count"></span>
     </div>
-
-    <div class="card">
-      <h2><span class="num">3</span>Création</h2>
-      <div class="actions">
-        <button id="create" class="primary">Créer le lien et le QR code</button>
-      </div>
-      <div id="error" class="error"></div>
-    </div>
-
-    <div class="card result" id="result">
-      <h2>Lien créé</h2>
-      <div class="shortbox">
-        <code id="shortUrl">…</code>
-        <button class="ghost" id="copy" style="margin-left:auto">Copier</button>
-      </div>
-      <div class="actions" style="margin-top:4px">
-        <a class="linkish" id="dlPng" href="#" download>Télécharger PNG</a>
-        <a class="linkish" id="dlSvg" href="#" download>Télécharger SVG</a>
-        <a class="linkish" id="openLink" href="#" target="_blank" rel="noopener">Tester</a>
-      </div>
-      <div class="stats">
-        <div class="stat"><b id="statTotal">0</b><span>scans agrégés</span></div>
-        <div class="stat"><b id="statToday">0</b><span>aujourd'hui</span></div>
-        <div class="stat"><b id="statDays">0</b><span>jours actifs</span></div>
-      </div>
-      <div class="actions">
-        <button class="ghost" id="refreshStats">Rafraîchir les stats</button>
-      </div>
-      <div class="field" style="margin-top:16px">
-        <label for="newTarget">Changer la destination (le QR imprimé reste valable)</label>
-        <div style="display:flex;gap:8px">
-          <input id="newTarget" type="url" placeholder="https://nouvelle-page.fr" />
-          <button class="ghost" id="saveTarget">Enregistrer</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" id="mes-liens">
-      <h2>Mes liens récents</h2>
-      <div id="linksList" class="hint">Chargement…</div>
+    <div id="lib-body">
+      <p class="hint" style="padding:1.5rem 0">Chargement…</p>
     </div>
   </section>
 
-  <aside class="preview card">
-    <h2>Aperçu en direct</h2>
-    <div class="stage"><img id="preview" alt="Aperçu du QR code" /></div>
-    <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-      <span id="contrastBadge" class="badge neutral"><span class="dot"></span> contraste —</span>
-      <span id="modeBadge" class="badge neutral">destination directe</span>
+  <section class="view" id="view-new">
+    <div class="page-head">
+      <p class="kicker">Nouveau</p>
+      <h1>Un lien, un code.</h1>
+      <p>L'aperçu à droite est produit par le serveur : c'est exactement le fichier que tu téléchargeras. Rien n'est créé avant la validation.</p>
     </div>
-    <div class="hint" id="scanHint">Le QR ci-dessus encode l'URL cible. Après création, il encodera le lien court, ce qui rend la destination modifiable.</div>
-  </aside>
+
+    <div class="editor">
+      <form id="form" novalidate>
+        <div class="field">
+          <label for="target">Destination</label>
+          <input id="target" type="url" name="target" placeholder="https://exemple.fr/page" autocomplete="off" required>
+          <span class="hint">L'adresse vers laquelle le scan doit envoyer. Modifiable plus tard.</span>
+        </div>
+
+        <div class="field">
+          <label for="title">Nom du lien <span class="hint" style="letter-spacing:0;text-transform:none">(facultatif)</span></label>
+          <input id="title" type="text" name="title" maxlength="80" placeholder="Affiche du gala, menu du midi, CV…">
+        </div>
+
+        <fieldset>
+          <legend class="group-label">Allure</legend>
+          <div class="swatches" role="group" aria-label="Styles prédéfinis">
+            <button type="button" class="swatch" data-preset="ink" aria-pressed="true">
+              <span class="chip" style="background:linear-gradient(90deg,#111827 50%,#fff 50%)"></span>Encre
+            </button>
+            <button type="button" class="swatch" data-preset="forest" aria-pressed="false">
+              <span class="chip" style="background:linear-gradient(90deg,#1C4034 50%,#F6F2E7 50%)"></span>Forêt
+            </button>
+            <button type="button" class="swatch" data-preset="clay" aria-pressed="false">
+              <span class="chip" style="background:linear-gradient(90deg,#7A2E1F 50%,#FBF3E4 50%)"></span>Terre
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="group-label">Modules</legend>
+          <div class="row-2">
+            <div class="field" style="margin-bottom:0">
+              <label for="dots-type">Forme</label>
+              <select id="dots-type">
+                <option value="rounded">Arrondis</option>
+                <option value="square">Carrés</option>
+                <option value="dots">Points</option>
+                <option value="classy">Classy</option>
+                <option value="classy-rounded">Classy arrondi</option>
+                <option value="extra-rounded">Très arrondis</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label for="dots-color">Couleur</label>
+              <div class="color-field">
+                <input id="dots-color" type="color" value="#111827" aria-label="Couleur des modules">
+                <input id="dots-hex" type="text" value="#111827" aria-label="Code hexadécimal des modules" spellcheck="false">
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="group-label">Dégradé</legend>
+          <label class="check"><input id="gradient-on" type="checkbox"> Passer d'une couleur à l'autre sur la diagonale</label>
+          <div class="row-2">
+            <div class="field" style="margin-bottom:0">
+              <label for="gradient-color">Seconde couleur</label>
+              <div class="color-field">
+                <input id="gradient-color" type="color" value="#356B48" aria-label="Seconde couleur" disabled>
+                <input id="gradient-hex" type="text" value="#356B48" aria-label="Code hexadécimal du dégradé" spellcheck="false" disabled>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label for="bg-color">Fond</label>
+              <div class="color-field">
+                <input id="bg-color" type="color" value="#FFFFFF" aria-label="Couleur de fond">
+                <input id="bg-hex" type="text" value="#FFFFFF" aria-label="Code hexadécimal du fond" spellcheck="false">
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="group-label">Logo au centre</legend>
+          <div class="field" style="margin-bottom:0">
+            <label for="logo" class="hint" style="letter-spacing:0;text-transform:none">Image carrée, 2 Mo maximum. Elle ne doit pas recouvrir les trois repères des coins.</label>
+            <div class="file">
+              <input id="logo" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp">
+              <span class="fake">Choisir une image</span>
+              <span class="name" id="logo-name">aucun fichier</span>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="actions" style="margin-top:2rem">
+          <button class="btn" type="submit" id="create">Créer le lien et le QR code</button>
+          <a class="btn ghost" href="#/">Annuler</a>
+        </div>
+        <p class="note" id="form-note" role="status"></p>
+      </form>
+
+      <aside class="stage" aria-label="Aperçu">
+        <div class="card">
+          <div class="qr-holder"><span class="pending">aperçu</span><img id="preview" alt="Aperçu du QR code" hidden></div>
+          <div class="stage-meta">
+            <span class="hint">aperçu côté serveur</span>
+            <span class="badge" id="contrast">contraste :</span>
+          </div>
+          <p class="note info" id="stage-note"></p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" id="view-link">
+    <div class="crumb"><a href="#/">Bibliothèque</a> <span aria-hidden="true">/</span> <span id="crumb-slug"></span></div>
+    <div class="detail-head">
+      <h1 id="l-title">…</h1>
+      <p class="sub" id="l-sub"></p>
+    </div>
+
+    <div class="detail">
+      <div class="stage">
+        <div class="card">
+          <div class="qr-holder"><img id="l-qr" alt="QR code de ce lien"></div>
+          <div class="stage-meta">
+            <span class="hint">fichier servi par l'API</span>
+            <span class="badge" id="l-state">actif</span>
+          </div>
+          <div class="actions" style="margin-top:1rem">
+            <a class="btn small" id="l-png" href="#" download>Télécharger PNG</a>
+            <a class="btn ghost small" id="l-svg" href="#" download>SVG</a>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="meta-block first">
+          <h3>Lien court</h3>
+          <div class="short">
+            <code id="l-short">…</code>
+            <button class="btn ghost small" id="l-copy" type="button">Copier</button>
+            <a class="btn ghost small" id="l-open" href="#" target="_blank" rel="noopener">Ouvrir</a>
+          </div>
+          <p class="hint" style="margin:0.6rem 0 0">C'est cette adresse que le QR code encode. Elle ne changera plus.</p>
+        </div>
+
+        <div class="meta-block">
+          <h3>Destination</h3>
+          <div class="inline-form">
+            <input id="l-target" type="url" aria-label="Destination du lien">
+            <button class="btn small" id="l-save" type="button">Enregistrer</button>
+          </div>
+          <p class="feedback" id="l-feedback" role="status"></p>
+        </div>
+
+        <div class="meta-block">
+          <h3>Scans</h3>
+          <div class="figures">
+            <div><span class="num" id="l-total">0</span><span class="lbl">au total</span></div>
+            <div><span class="num" id="l-today">0</span><span class="lbl">aujourd'hui</span></div>
+            <div><span class="num" id="l-days">0</span><span class="lbl">jours actifs</span></div>
+          </div>
+          <div class="spark" id="l-spark" aria-hidden="true"></div>
+          <div class="axis"><span id="l-axis-start"></span><span id="l-axis-end"></span></div>
+          <p class="hint" id="l-stats-note" style="margin-top:0.75rem">Compté par le worker toutes les deux minutes.</p>
+        </div>
+
+        <div class="meta-block">
+          <h3>Fiche</h3>
+          <div class="kv"><span>Créé le</span><span id="l-created">…</span></div>
+          <div class="kv"><span>Modifié le</span><span id="l-updated">…</span></div>
+          <div class="kv"><span>Style</span><span id="l-style">…</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <footer>
-  Kaaru · projet Cloud Computing, Azure for Students. Rendu vérifié par décodage (pyzbar) à taille de capture.
+  <div class="wrap">
+    <span>Kaaru · projet Cloud Computing, JUNIA ISEN · Azure France Central</span>
+    <span><a href="/docs">Documentation API</a> · <a href="https://github.com/zeekFPS/kaaru-api">Code</a></span>
+  </div>
 </footer>
 
-<script src="/static/vendor/qr-code-styling.js"></script>
 <script>
 (() => {
-  const $ = (id) => document.getElementById(id);
-  const state = { logoDataUrl: null, slug: null, style: null, previewPayload: null };
+  "use strict";
 
-  const qr = new QRCodeStyling({
-    width: 640,
-    height: 640,
-    type: "canvas",
-    data: "https://junia.com",
-    margin: 0,
-    dotsOptions: { color: "#111827", type: "rounded" },
-    cornersSquareOptions: { color: "#111827", type: "extra-rounded" },
-    cornersDotOptions: { color: "#111827", type: "dot" },
-    backgroundOptions: { color: "#ffffff" },
-    imageOptions: { crossOrigin: "anonymous", margin: 8, imageSize: 0.3, hideBackgroundDots: true },
-  });
+  const $ = (id) => document.getElementById(id);
+  const state = { links: [], previewSeq: 0, previewUrl: null, logo: null, slug: null, showInactive: false };
+
+  function el(tag, attrs = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === "text") node.textContent = value;
+      else node.setAttribute(key, value);
+    }
+    for (const child of children) node.append(child);
+    return node;
+  }
+
+  async function api(path, options) {
+    const response = await fetch(path, options);
+    const type = response.headers.get("content-type") || "";
+    const body = type.includes("json") ? await response.json() : await response.text();
+    if (!response.ok) {
+      const detail = body && typeof body === "object" ? body.detail : body;
+      throw new Error(typeof detail === "string" ? detail : "requête refusée (" + response.status + ")");
+    }
+    return body;
+  }
+
+  function when(iso) {
+    return new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+  }
+
+  function relative(iso) {
+    const seconds = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (seconds < 90) return "à l'instant";
+    if (seconds < 3600) return "il y a " + Math.round(seconds / 60) + " min";
+    if (seconds < 86400) return "il y a " + Math.round(seconds / 3600) + " h";
+    if (seconds < 7 * 86400) return "il y a " + Math.round(seconds / 86400) + " j";
+    return when(iso);
+  }
 
   function luminance(hex) {
-    const h = hex.replace("#", "");
-    const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
-    const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255)
+    const raw = hex.replace("#", "");
+    const full = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
+    const [r, g, b] = [0, 2, 4]
+      .map((i) => parseInt(full.slice(i, i + 2), 16) / 255)
       .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
+
   function contrast(a, b) {
-    const l1 = luminance(a), l2 = luminance(b);
-    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    const light = Math.max(luminance(a), luminance(b));
+    const dark = Math.min(luminance(a), luminance(b));
+    return (light + 0.05) / (dark + 0.05);
+  }
+
+  /* ---------- navigation ---------- */
+
+  const views = { lib: $("view-lib"), new: $("view-new"), link: $("view-link") };
+
+  function show(name) {
+    for (const [key, node] of Object.entries(views)) node.classList.toggle("on", key === name);
+    document.querySelectorAll("nav.main a[data-nav]").forEach((link) => {
+      const current = link.dataset.nav === name || (name === "link" && link.dataset.nav === "lib");
+      if (current) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function route() {
+    const hash = location.hash || "#/";
+    if (hash.startsWith("#/l/")) {
+      show("link");
+      openLink(hash.slice(4));
+      return;
+    }
+    if (hash === "#/new") {
+      show("new");
+      drawPreview();
+      return;
+    }
+    show("lib");
+    loadLibrary();
+  }
+
+  $("toggle-inactive").addEventListener("click", () => {
+    state.showInactive = !state.showInactive;
+    loadLibrary();
+  });
+
+  window.addEventListener("hashchange", route);
+
+  /* ---------- bibliotheque ---------- */
+
+  async function loadLibrary() {
+    const body = $("lib-body");
+    try {
+      state.links = await api("/api/links?limit=100");
+    } catch (error) {
+      body.replaceChildren(el("div", { class: "empty-state" }, [
+        el("p", { text: "Impossible de charger la bibliothèque : " + error.message }),
+      ]));
+      return;
+    }
+
+    const inactive = state.links.filter((link) => !link.active);
+    const visible = state.showInactive ? state.links : state.links.filter((link) => link.active);
+
+    // Un lien desactive reste consultable (il a peut-etre ete imprime), mais il
+    // ne doit pas encombrer la liste par defaut.
+    const toggle = $("toggle-inactive");
+    toggle.hidden = inactive.length === 0;
+    toggle.textContent = state.showInactive
+      ? "masquer les liens désactivés"
+      : "afficher " + inactive.length + (inactive.length > 1 ? " liens désactivés" : " lien désactivé");
+
+    $("lib-count").textContent = visible.length
+      ? visible.length + (visible.length > 1 ? " liens" : " lien")
+      : "";
+
+    const newest = state.links.find((link) => link.active);
+    const specimen = $("specimen");
+    specimen.hidden = !newest;
+    $("specimen-empty").hidden = Boolean(newest);
+    if (newest) {
+      specimen.src = "/api/links/" + newest.slug + "/qr.png?size=520&v=" + encodeURIComponent(newest.updated_at);
+      specimen.alt = "QR code du lien " + (newest.title || newest.target_url);
+      $("specimen-slug").textContent = "/r/" + newest.slug;
+    } else {
+      $("specimen-slug").textContent = "";
+    }
+
+    if (!visible.length) {
+      body.replaceChildren(el("div", { class: "empty-state" }, [
+        el("p", { text: "Aucun lien pour l'instant. Le premier prend dix secondes." }),
+        el("a", { class: "btn", href: "#/new", text: "Créer un lien" }),
+      ]));
+      return;
+    }
+
+    const thead = el("thead", {}, [
+      el("tr", {}, [
+        el("th", { text: "Lien" }),
+        el("th", { text: "Nom" }),
+        el("th", { text: "Destination" }),
+        el("th", { text: "Créé" }),
+        el("th", { text: "État" }),
+        el("th", { text: "", "aria-hidden": "true" }),
+      ]),
+    ]);
+
+    const tbody = el("tbody");
+    for (const link of visible) {
+      const row = el("tr", { class: "row", tabindex: "0", role: "link" });
+      row.append(el("td", {}, [
+        el("span", { class: "slug" }, [el("span", { class: "r", text: "/r/" }), document.createTextNode(link.slug)]),
+      ]));
+      row.append(el("td", {}, [
+        el("span", { class: "title" + (link.title ? "" : " empty"), text: link.title || "sans nom" }),
+      ]));
+      row.append(el("td", {}, [el("div", { class: "dest", text: link.target_url, title: link.target_url })]));
+      row.append(el("td", {}, [el("span", { class: "date", text: relative(link.created_at), title: when(link.created_at) })]));
+      row.append(el("td", {}, [el("span", { class: "pill" + (link.active ? "" : " off"), text: link.active ? "actif" : "inactif" })]));
+      row.append(el("td", {}, [el("span", { class: "go", text: "→" })]));
+
+      const open = () => { location.hash = "#/l/" + link.slug; };
+      row.addEventListener("click", open);
+      row.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); }
+      });
+      tbody.append(row);
+    }
+
+    body.replaceChildren(el("table", { class: "rows" }, [thead, tbody]));
+  }
+
+  /* ---------- detail ---------- */
+
+  async function openLink(slug) {
+    state.slug = slug;
+    $("crumb-slug").textContent = "/r/" + slug;
+    try {
+      const link = await api("/api/links/" + slug);
+      $("l-title").textContent = link.title || "Lien sans nom";
+      $("l-sub").textContent = "Créé " + relative(link.created_at) + " · destination modifiable à tout moment";
+      $("l-short").textContent = location.origin + "/r/" + slug;
+      $("l-target").value = link.target_url;
+      $("l-open").href = "/r/" + slug;
+      $("l-png").href = "/api/links/" + slug + "/qr.png?size=1600";
+      $("l-svg").href = "/api/links/" + slug + "/qr.svg";
+      $("l-qr").src = "/api/links/" + slug + "/qr.png?size=720&v=" + encodeURIComponent(link.updated_at);
+      $("l-state").textContent = link.active ? "actif" : "inactif";
+      $("l-state").className = "badge" + (link.active ? "" : " warn");
+      $("l-created").textContent = when(link.created_at);
+      $("l-updated").textContent = when(link.updated_at);
+      const dots = link.style.dots;
+      $("l-style").textContent = dots.type + (dots.gradient ? " · dégradé" : "") + " · " + dots.color.toUpperCase();
+    } catch (error) {
+      $("l-title").textContent = "Lien introuvable";
+      $("l-sub").textContent = error.message;
+      return;
+    }
+
+    $("l-feedback").textContent = "";
+    await refreshStats(slug);
+  }
+
+  async function refreshStats(slug) {
+    let stats;
+    try {
+      stats = await api("/api/links/" + slug + "/stats");
+    } catch (error) {
+      $("l-stats-note").textContent = "Statistiques indisponibles : " + error.message;
+      return;
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const byDay = new Map(stats.per_day.map((row) => [row.day, row.scans]));
+    $("l-total").textContent = stats.total_scans;
+    $("l-today").textContent = byDay.get(today) || 0;
+    $("l-days").textContent = stats.per_day.length;
+
+    const days = [];
+    const cursor = new Date();
+    cursor.setUTCHours(0, 0, 0, 0);
+    for (let i = 13; i >= 0; i -= 1) {
+      const day = new Date(cursor);
+      day.setUTCDate(day.getUTCDate() - i);
+      const key = day.toISOString().slice(0, 10);
+      days.push({ key, scans: byDay.get(key) || 0 });
+    }
+
+    const peak = Math.max(1, ...days.map((day) => day.scans));
+    const spark = $("l-spark");
+    spark.replaceChildren(...days.map((day) => {
+      const bar = el("div", { class: "bar" + (day.scans ? " has" : "") });
+      bar.style.height = (6 + (day.scans / peak) * 94) + "%";
+      bar.dataset.day = day.key;
+      bar.dataset.scans = day.scans + (day.scans > 1 ? " scans" : " scan");
+      return bar;
+    }));
+    $("l-axis-start").textContent = days[0].key.slice(5);
+    $("l-axis-end").textContent = "aujourd'hui";
+    $("l-stats-note").textContent = stats.total_scans
+      ? "Compté par le worker toutes les deux minutes. Survole une barre pour le détail."
+      : "Aucun scan pour l'instant. Le worker relève les événements toutes les deux minutes.";
+  }
+
+  /* ---------- editeur ---------- */
+
+  const PRESETS = {
+    ink: { type: "rounded", color: "#111827", background: "#FFFFFF", gradient: null },
+    forest: { type: "rounded", color: "#1C4034", background: "#F6F2E7", gradient: "#356B48" },
+    clay: { type: "classy-rounded", color: "#7A2E1F", background: "#FBF3E4", gradient: null },
+  };
+
+  function setColor(name, value) {
+    const upper = value.toUpperCase();
+    $(name + "-color").value = upper;
+    $(name + "-hex").value = upper;
+  }
+
+  function syncGradientControls() {
+    const on = $("gradient-on").checked;
+    $("gradient-color").disabled = !on;
+    $("gradient-hex").disabled = !on;
+  }
+
+  function applyPreset(name) {
+    const preset = PRESETS[name];
+    $("dots-type").value = preset.type;
+    setColor("dots", preset.color);
+    setColor("bg", preset.background);
+    $("gradient-on").checked = Boolean(preset.gradient);
+    if (preset.gradient) setColor("gradient", preset.gradient);
+    syncGradientControls();
+    document.querySelectorAll(".swatch").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.preset === name));
+    });
+    schedulePreview();
   }
 
   function readStyle() {
-    const gradientOn = $("gradientOn").checked;
+    const gradientOn = $("gradient-on").checked;
+    const color = $("dots-color").value.toUpperCase();
     return {
       dots: {
-        type: $("dotsType").value,
-        color: $("dotsColor").value,
-        gradient: gradientOn ? { type: "linear", rotation: 45, color2: $("gradientColor").value } : null,
+        type: $("dots-type").value,
+        color,
+        gradient: gradientOn
+          ? { type: "linear", rotation: 45, color2: $("gradient-color").value.toUpperCase() }
+          : null,
       },
-      corners: {
-        square: $("cornersType").value,
-        dot: $("cornersType").value === "square" ? "square" : "dot",
-        color: $("dotsColor").value,
-      },
-      background: { color: $("bgColor").value },
-      logo: { enabled: Boolean(state.logoDataUrl), size: 0.3, excavate: true },
-      frame: {
-        enabled: $("frameOn").checked,
-        text: $("frameText").value || "",
-        color: $("frameColor").value,
-      },
+      // Les trois reperes restent carres : les arrondir casse la detection sur
+      // une partie des telephones. Un QR qui ne se scanne pas n'a pas de style.
+      corners: { square: "square", dot: "square", color },
+      background: { color: $("bg-color").value.toUpperCase() },
+      logo: { enabled: Boolean(state.logo), size: 0.3, excavate: true },
+      frame: { enabled: false, text: "", color: "#1C4034" },
     };
   }
 
-  function updateContrastBadge(style) {
-    const a = style.dots.color;
-    const b = style.background.color;
-    let ratio = contrast(a, b);
-    if (style.dots.gradient) ratio = Math.min(ratio, contrast(style.dots.gradient.color2, b));
-    const badge = $("contrastBadge");
-    badge.className = "badge " + (ratio >= 4.5 ? "" : "warn");
-    badge.innerHTML = `<span class="dot"></span> contraste ${ratio.toFixed(1)}:1` + (ratio >= 4.5 ? "" : " (faible)");
+  function updateContrast() {
+    const style = readStyle();
+    let ratio = contrast(style.dots.color, style.background.color);
+    if (style.dots.gradient) ratio = Math.min(ratio, contrast(style.dots.gradient.color2, style.background.color));
+    const badge = $("contrast");
+    badge.textContent = "contraste " + ratio.toFixed(1) + ":1" + (ratio >= 4.5 ? "" : " · faible");
+    badge.className = "badge" + (ratio >= 4.5 ? "" : " warn");
   }
 
   async function drawPreview() {
+    const seq = ++state.previewSeq;
     const style = readStyle();
-    const payload = state.previewPayload || $("url").value || "https://junia.com";
-    qr.update({
-      data: payload,
-      image: state.logoDataUrl || undefined,
-      dotsOptions: { color: style.dots.color, type: style.dots.type },
-      cornersSquareOptions: { color: style.corners.color, type: style.corners.square },
-      cornersDotOptions: { color: style.corners.color, type: style.corners.dot },
-      backgroundOptions: { color: style.background.color },
-    });
+    updateContrast();
 
-    let blob;
+    const body = new FormData();
+    body.append("payload", location.origin + "/r/apercu");
+    body.append("style", JSON.stringify(style));
+    if (state.logo) body.append("logo", state.logo);
+
+    const note = $("stage-note");
     try {
-      blob = await qr.getRawData("png");
-    } catch (e) {
-      return;
+      const response = await fetch("/api/preview", { method: "POST", body });
+      if (seq !== state.previewSeq) return;
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        note.textContent = typeof payload.detail === "string" ? payload.detail : "Ce style ne se scanne pas.";
+        note.classList.remove("info");
+        $("preview").classList.add("stale");
+        return;
+      }
+      const blob = await response.blob();
+      if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+      state.previewUrl = URL.createObjectURL(blob);
+      const image = $("preview");
+      image.src = state.previewUrl;
+      image.hidden = false;
+      image.classList.remove("stale");
+      const pending = image.previousElementSibling;
+      if (pending) pending.hidden = true;
+      note.textContent = "";
+      note.classList.add("info");
+    } catch (error) {
+      note.textContent = "Aperçu indisponible : " + error.message;
+      note.classList.remove("info");
     }
-    const bitmap = await createImageBitmap(blob);
-    const canvas = document.createElement("canvas");
-    const barH = style.frame.enabled ? Math.round(bitmap.width * 0.16) : 0;
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height + barH;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = style.background.color;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bitmap, 0, 0);
-    if (barH) {
-      ctx.fillStyle = style.frame.color;
-      ctx.fillRect(0, bitmap.height, canvas.width, barH);
-      ctx.fillStyle = "#ffffff";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = `700 ${Math.round(barH * 0.4)}px ui-sans-serif, system-ui, sans-serif`;
-      ctx.fillText((style.frame.text || "").toUpperCase(), canvas.width / 2, bitmap.height + barH / 2);
-    }
-    $("preview").src = canvas.toDataURL("image/png");
-    updateContrastBadge(style);
   }
 
   let timer = null;
   function schedulePreview() {
     clearTimeout(timer);
-    timer = setTimeout(drawPreview, 160);
+    timer = setTimeout(drawPreview, 180);
   }
 
-  ["url", "dotsType", "cornersType", "dotsColor", "bgColor", "gradientOn", "gradientColor",
-   "frameOn", "frameText", "frameColor"].forEach((id) => {
+  function bindColor(name) {
+    const picker = $(name + "-color");
+    const text = $(name + "-hex");
+    picker.addEventListener("input", () => {
+      text.value = picker.value.toUpperCase();
+      schedulePreview();
+    });
+    text.addEventListener("input", () => {
+      const value = text.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(value)) {
+        picker.value = value;
+        schedulePreview();
+      }
+    });
+  }
+
+  ["dots", "gradient", "bg"].forEach(bindColor);
+
+  ["dots-type", "gradient-on"].forEach((id) => {
     $(id).addEventListener("input", () => {
-      if (id === "gradientOn") {
-        $("gradientColor").disabled = !$("gradientOn").checked;
-      }
-      if (id === "frameOn") {
-        $("frameText").disabled = !$("frameOn").checked;
-        $("frameColor").disabled = !$("frameOn").checked;
-      }
+      syncGradientControls();
       schedulePreview();
     });
   });
 
+  document.querySelectorAll(".swatch").forEach((button) => {
+    button.addEventListener("click", () => applyPreset(button.dataset.preset));
+  });
+
   $("logo").addEventListener("change", (event) => {
     const file = event.target.files[0];
-    if (!file) { state.logoDataUrl = null; schedulePreview(); return; }
-    if (file.size > 2 * 1024 * 1024) { showError("Logo trop lourd (2 Mo maximum)."); return; }
-    const reader = new FileReader();
-    reader.onload = () => { state.logoDataUrl = reader.result; schedulePreview(); };
-    reader.readAsDataURL(file);
+    if (!file) {
+      state.logo = null;
+      $("logo-name").textContent = "aucun fichier";
+      schedulePreview();
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      $("form-note").textContent = "Logo trop lourd : 2 Mo maximum.";
+      event.target.value = "";
+      return;
+    }
+    state.logo = file;
+    $("logo-name").textContent = file.name;
+    $("form-note").textContent = "";
+    schedulePreview();
   });
 
-  function showError(message) {
-    const box = $("error");
-    box.textContent = message;
-    box.classList.add("show");
-  }
-  function clearError() { $("error").classList.remove("show"); }
+  $("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const note = $("form-note");
+    note.textContent = "";
+    const target = $("target").value.trim();
+    if (!target) {
+      note.textContent = "Il manque la destination.";
+      $("target").focus();
+      return;
+    }
 
-  $("create").addEventListener("click", async () => {
-    clearError();
-    const url = $("url").value.trim();
-    if (!url) { showError("Renseigne une URL cible."); return; }
-    const style = readStyle();
-    $("create").disabled = true;
-    $("create").textContent = "Création…";
+    const button = $("create");
+    button.disabled = true;
+    button.textContent = "Création…";
     try {
-      const response = await fetch("/api/links", {
+      const created = await api("/api/links", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target_url: url, title: $("title").value, style }),
+        body: JSON.stringify({ target_url: target, title: $("title").value.trim(), style: readStyle() }),
       });
-      const body = await response.json();
-      if (!response.ok) {
-        showError(typeof body.detail === "string" ? body.detail : "Le style a été refusé : il ne se scanne pas.");
-        return;
-      }
-      state.slug = body.link.slug;
-      state.style = style;
-      state.previewPayload = body.short_url;
 
-      if (state.logoDataUrl) {
-        const blob = await (await fetch(state.logoDataUrl)).blob();
+      if (state.logo) {
         const form = new FormData();
-        form.append("file", blob, "logo." + (blob.type.split("/")[1] || "png"));
-        await fetch(`/api/links/${state.slug}/logo`, { method: "POST", body: form });
+        const extension = state.logo.name.split(".").pop() || "png";
+        form.append("file", state.logo, "logo." + extension);
+        await fetch("/api/links/" + created.link.slug + "/logo", { method: "POST", body: form });
       }
 
-      $("shortUrl").textContent = body.short_url;
-      $("dlPng").href = body.qr_png_url + "?size=1200";
-      $("dlSvg").href = body.qr_svg_url;
-      $("openLink").href = body.short_url;
-      $("result").classList.add("show");
-      $("modeBadge").textContent = "lien court · modifiable";
-      $("modeBadge").className = "badge";
-      $("scanHint").textContent = "Ce QR encode maintenant le lien court. Change la destination plus bas, le code imprimé restera valable.";
-      await drawPreview();
-      await refreshStats();
-      await loadLinks();
-    } catch (e) {
-      showError("Erreur réseau : " + e.message);
+      $("form").reset();
+      state.logo = null;
+      location.hash = "#/l/" + created.link.slug;
+    } catch (error) {
+      note.textContent = error.message;
     } finally {
-      $("create").disabled = false;
-      $("create").textContent = "Créer le lien et le QR code";
+      button.disabled = false;
+      button.textContent = "Créer le lien et le QR code";
     }
   });
 
-  $("copy").addEventListener("click", async () => {
+  $("l-copy").addEventListener("click", async () => {
+    const button = $("l-copy");
     try {
-      await navigator.clipboard.writeText($("shortUrl").textContent);
-      $("copy").textContent = "Copié";
-      setTimeout(() => ($("copy").textContent = "Copier"), 1500);
-    } catch (e) { /* clipboard indisponible */ }
+      await navigator.clipboard.writeText($("l-short").textContent);
+      button.textContent = "Copié";
+      setTimeout(() => { button.textContent = "Copier"; }, 1500);
+    } catch (error) {
+      button.textContent = "Ctrl+C";
+      window.getSelection().selectAllChildren($("l-short"));
+    }
   });
 
-  async function refreshStats() {
-    if (!state.slug) return;
-    const response = await fetch(`/api/links/${state.slug}/stats`);
-    if (!response.ok) return;
-    const stats = await response.json();
-    const today = new Date().toISOString().slice(0, 10);
-    $("statTotal").textContent = stats.total_scans;
-    $("statToday").textContent = (stats.per_day.find((d) => d.day === today) || { scans: 0 }).scans;
-    $("statDays").textContent = stats.per_day.length;
-  }
-  $("refreshStats").addEventListener("click", refreshStats);
-
-  $("saveTarget").addEventListener("click", async () => {
-    if (!state.slug) return;
-    const target = $("newTarget").value.trim();
+  $("l-save").addEventListener("click", async () => {
+    const button = $("l-save");
+    const feedback = $("l-feedback");
+    const target = $("l-target").value.trim();
     if (!target) return;
-    const response = await fetch(`/api/links/${state.slug}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target_url: target }),
-    });
-    if (response.ok) {
-      $("saveTarget").textContent = "Enregistré";
-      setTimeout(() => ($("saveTarget").textContent = "Enregistrer"), 1500);
-      $("url").value = target;
-    } else {
-      showError("Destination refusée par l'API.");
+    button.disabled = true;
+    try {
+      const updated = await api("/api/links/" + state.slug, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target_url: target }),
+      });
+      $("l-qr").src = "/api/links/" + state.slug + "/qr.png?size=720&v=" + Date.now();
+      $("l-updated").textContent = when(updated.link.updated_at);
+      feedback.textContent = "Destination enregistrée. Le code imprimé reste valable.";
+      setTimeout(() => { feedback.textContent = ""; }, 4000);
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      button.disabled = false;
     }
   });
 
-  async function loadLinks() {
-    try {
-      const links = await (await fetch("/api/links?limit=8")).json();
-      if (!links.length) { $("linksList").textContent = "Aucun lien pour l'instant."; return; }
-      $("linksList").innerHTML = links.map((link) => {
-        const dot = link.active ? "#059669" : "#94a3b8";
-        return `<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #f1f5f9">
-          <span style="width:8px;height:8px;border-radius:50%;background:${dot}"></span>
-          <code style="font-size:12.5px">/r/${link.slug}</code>
-          <span style="color:#64748b;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${link.title || link.target_url}</span>
-        </div>`;
-      }).join("");
-    } catch (e) { $("linksList").textContent = "Impossible de charger les liens."; }
-  }
-
-  drawPreview();
-  loadLinks();
+  route();
 })();
 </script>
 </body>
