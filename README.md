@@ -74,7 +74,7 @@ plus fréquente quand on branche Table Storage sur une URL Blob.
 ## Architecture
 
 ```
-navigateur ──► éditeur statique (qr-code-styling, rendu local)
+navigateur ──► page statique (aucun rendu QR cote client)
      │
      └──► API FastAPI ──► Table links        (source de vérité)
                  │  └──► Blob logos          (logo du QR)
@@ -105,10 +105,13 @@ redirection indépendante du volume de scans.
 
 ### Choix techniques
 
-**Le rendu vit dans le navigateur, la preuve vit sur le serveur.** L'éditeur
-utilise `qr-code-styling` en local pour un aperçu instantané. L'export fait par
-le serveur (segno + Pillow) puis est décodé : le style est un paramètre
-d'entrée, jamais une garantie.
+**Un seul rendu, celui du serveur.** L'aperçu de l'éditeur est un appel à
+`POST /api/preview` : c'est le PNG qui sera téléchargé, dégradé compris, et non
+une approximation du navigateur. Le moteur (`app/qr_render.py`, segno +
+Pillow) place les modules, projette le dégradé sur la diagonale et laisse les
+trois repères des coins strictement carrés, avec la zone de silence de quatre
+modules : c'est ce que le décodeur cherche en premier. Chaque style est ensuite
+décodé (zbar) avant d'être accepté, en production comme en CI.
 
 **Le slug évite les caractères ambigus** (`23456789abcdefghjkmnpqrstuvwxyz`,
 7 caractères, ~8,6·10⁹ combinaisons) pour être dictable au téléphone.

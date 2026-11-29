@@ -64,8 +64,8 @@ class Paint:
     """Degrade lineaire projete sur la diagonale du symbole.
 
     rotation=0 va de gauche a droite, 90 de haut en bas, 45 en diagonale
-    descendante : c'est la convention de qr-code-styling cote navigateur, pour
-    que l'apercu et le fichier livre ne divergent pas.
+    descendante. La convention est celle des editeurs de QR : un style enregistre
+    garde le meme aspect d'une version a l'autre.
     """
 
     def __init__(self, style: QrStyle, modules: int) -> None:

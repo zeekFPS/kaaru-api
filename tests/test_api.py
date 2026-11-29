@@ -8,6 +8,7 @@ memoire, donc aucun service Azure n'est necessaire pour faire tourner la CI.
 from __future__ import annotations
 
 import io
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -47,10 +48,21 @@ def test_editor_page_is_served(client: TestClient) -> None:
     assert "Kaaru" in response.text
 
 
-def test_editor_assets_are_served(client: TestClient) -> None:
-    response = client.get("/static/vendor/qr-code-styling.js")
+def test_editor_page_has_no_client_side_renderer(client: TestClient) -> None:
+    """Le rendu vit sur le serveur : si un moteur JS revient dans la page, il
+    faudra de nouveau prouver que l'apercu et le fichier livre sont identiques."""
+
+    response = client.get("/")
+    assert "QRCodeStyling" not in response.text
+    assert "/api/preview" in response.text
+
+
+def test_preview_is_a_png_without_creating_a_link(client: TestClient) -> None:
+    style = {"dots": {"type": "rounded", "color": "#111827"}}
+    response = client.post("/api/preview", data={"payload": "https://kaaru.local/r/apercu", "style": json.dumps(style)})
     assert response.status_code == 200
-    assert "QRCodeStyling" in response.text
+    assert response.headers["content-type"] == "image/png"
+    assert client.get("/api/links").json() == []
 
 
 def test_create_link_returns_short_url_and_qr(client: TestClient) -> None:
