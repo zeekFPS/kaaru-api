@@ -24,6 +24,8 @@
   }
 
   * { box-sizing: border-box; }
+  /* Un display explicite annule l'attribut hidden : on le rend prioritaire. */
+  [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; }
 
   body {
@@ -135,6 +137,12 @@
     box-shadow: 0 1px 0 rgba(25, 28, 24, 0.04), 0 18px 40px -32px rgba(25, 28, 24, 0.55);
     transform: rotate(-0.4deg);
   }
+  .specimen-empty {
+    aspect-ratio: 1; display: grid; place-items: center; align-content: center; gap: 0.85rem;
+    background: #fff; border: 1px solid var(--line); color: var(--line-hard);
+  }
+  .specimen-empty svg { width: 64px; height: 64px; }
+  .specimen-empty span { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); }
   .specimen img { display: block; width: 100%; height: auto; background: #fff; aspect-ratio: 1; object-fit: contain; }
   .specimen .cap {
     display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
@@ -153,6 +161,12 @@
   }
   .section-head h2 { font-family: var(--serif); font-weight: 400; font-size: 1.6rem; margin: 0; letter-spacing: -0.01em; }
   .section-head .count { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+  .section-head .spacer { flex: 1; }
+  .link-btn {
+    border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-faint);
+    font: 400 12px/1 var(--sans); text-decoration: underline; text-underline-offset: 3px;
+  }
+  .link-btn:hover { color: var(--ink); }
 
   table.rows { width: 100%; border-collapse: collapse; margin-bottom: 5rem; }
   table.rows th {
@@ -365,7 +379,11 @@
         </div>
       </div>
       <figure class="specimen">
-        <img id="specimen" alt="QR code du dernier lien créé" width="520" height="520">
+        <img id="specimen" alt="QR code du dernier lien créé" width="520" height="520" hidden>
+        <div class="specimen-empty" id="specimen-empty">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="11" y="8" width="10" height="48" rx="2.5"/><path d="M21 31 43 8h12L21 43Z"/><path d="M21 33 55 56H43L21 45Z"/></g></svg>
+          <span>aucun code encore</span>
+        </div>
         <figcaption class="cap">
           <span>Dernier code imprimé</span>
           <b id="specimen-slug"></b>
@@ -375,6 +393,8 @@
 
     <div class="section-head" id="biblio">
       <h2>Bibliothèque</h2>
+      <span class="spacer"></span>
+      <button type="button" class="link-btn" id="toggle-inactive" hidden></button>
       <span class="count" id="lib-count"></span>
     </div>
     <div id="lib-body">
@@ -572,7 +592,7 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const state = { links: [], previewSeq: 0, previewUrl: null, logo: null, slug: null, style: null };
+  const state = { links: [], previewSeq: 0, previewUrl: null, logo: null, slug: null, showInactive: false };
 
   function el(tag, attrs = {}, children = []) {
     const node = document.createElement(tag);
@@ -653,6 +673,11 @@
     loadLibrary();
   }
 
+  $("toggle-inactive").addEventListener("click", () => {
+    state.showInactive = !state.showInactive;
+    loadLibrary();
+  });
+
   window.addEventListener("hashchange", route);
 
   /* ---------- bibliotheque ---------- */
@@ -668,22 +693,34 @@
       return;
     }
 
-    $("lib-count").textContent = state.links.length
-      ? state.links.length + (state.links.length > 1 ? " liens" : " lien")
+    const inactive = state.links.filter((link) => !link.active);
+    const visible = state.showInactive ? state.links : state.links.filter((link) => link.active);
+
+    // Un lien desactive reste consultable (il a peut-etre ete imprime), mais il
+    // ne doit pas encombrer la liste par defaut.
+    const toggle = $("toggle-inactive");
+    toggle.hidden = inactive.length === 0;
+    toggle.textContent = state.showInactive
+      ? "masquer les liens désactivés"
+      : "afficher " + inactive.length + (inactive.length > 1 ? " liens désactivés" : " lien désactivé");
+
+    $("lib-count").textContent = visible.length
+      ? visible.length + (visible.length > 1 ? " liens" : " lien")
       : "";
 
-    const newest = state.links[0];
+    const newest = state.links.find((link) => link.active);
     const specimen = $("specimen");
+    specimen.hidden = !newest;
+    $("specimen-empty").hidden = Boolean(newest);
     if (newest) {
       specimen.src = "/api/links/" + newest.slug + "/qr.png?size=520&v=" + encodeURIComponent(newest.updated_at);
       specimen.alt = "QR code du lien " + (newest.title || newest.target_url);
       $("specimen-slug").textContent = "/r/" + newest.slug;
     } else {
-      specimen.removeAttribute("src");
       $("specimen-slug").textContent = "";
     }
 
-    if (!state.links.length) {
+    if (!visible.length) {
       body.replaceChildren(el("div", { class: "empty-state" }, [
         el("p", { text: "Aucun lien pour l'instant. Le premier prend dix secondes." }),
         el("a", { class: "btn", href: "#/new", text: "Créer un lien" }),
@@ -703,7 +740,7 @@
     ]);
 
     const tbody = el("tbody");
-    for (const link of state.links) {
+    for (const link of visible) {
       const row = el("tr", { class: "row", tabindex: "0", role: "link" });
       row.append(el("td", {}, [
         el("span", { class: "slug" }, [el("span", { class: "r", text: "/r/" }), document.createTextNode(link.slug)]),
