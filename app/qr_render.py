@@ -96,7 +96,10 @@ def _module_shape(draw: ImageDraw.ImageDraw, box: list[int], kind: str, fill) ->
         draw.rounded_rectangle([x0, y0, x1 - int((x1 - x0) * 0.35), y1], radius=radius, fill=fill)
         draw.rounded_rectangle([x0, y0, x1, y1 - int((y1 - y0) * 0.35)], radius=radius, fill=fill)
     else:  # rounded, classy-rounded, extra-rounded
-        ratio = {"rounded": 0.5, "classy-rounded": 0.75, "extra-rounded": 0.95}[kind]
+        # Un module de 8 px ne peut pas porter un rayon de 4 px : a 0.5 on
+        # obtient un disque, donc la meme chose que "dots". Les arrondis
+        # restent des carres adoucis.
+        ratio = {"rounded": 0.32, "classy-rounded": 0.45, "extra-rounded": 0.5}[kind]
         draw.rounded_rectangle(box, radius=max(1, int((x1 - x0) * ratio)), fill=fill)
 
 

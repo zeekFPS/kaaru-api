@@ -1,9 +1,9 @@
-"""Marque Kaaru : un K bati sur la grille du QR, et le mot qui l'accompagne.
+"""Marque Kaaru : un K construit sur la grille du QR.
 
-Un module de QR est un carre. Plutot que de dessiner une lettre libre, le K est
-construit sur cette grille : deux montants et deux diagonales, huit modules de
-cote. Le resultat se lit comme une lettre et comme un symbole, ce qu'une marque
-de produit QR peut pretendre etre.
+Un module de QR est un carre. Plutot que de tracer une lettre libre, le K est
+bati a partir de blocs alignes : un montant a gauche, deux diagonales qui
+partent du milieu. Il se lit comme une lettre a 16 px et comme un symbole a
+cote du mot.
 
 La geometrie n'est ecrite qu'une fois (`MARK_SHAPES`) et sert a deux rendus :
 SVG pour l'en-tete et le favicon vectoriel, PNG pour l'onglet et les partages.
@@ -17,57 +17,38 @@ import io
 from PIL import Image, ImageDraw
 
 MARK_SIZE = 64
-UNIT = 6
-ORIGIN = (MARK_SIZE - 8 * UNIT) // 2  # 8 px de marge de chaque cote
 
-
-def _x(module: float) -> float:
-    return ORIGIN + module * UNIT
-
-
-# Chaque forme : ("rect", x, y, w, h, rx) ou ("poly", [(x, y), ...]) en modules.
+# Coordonnees absolues dans une boite de 64. Une forme est soit un rectangle
+# arrondi ("rect", x, y, largeur, hauteur, rayon), soit un polygone.
 MARK_SHAPES: tuple[tuple, ...] = (
-    ("rect", 0, 0, 1.6, 8, 0.4),
-    ("poly", [(1.6, 3.1), (4.9, 0), (6.5, 0), (3.5, 4.4)]),
-    ("poly", [(4.1, 3.6), (6.5, 8), (4.9, 8), (1.6, 5.0)]),
-    ("rect", 6.4, 0, 1.6, 4.0, 0.4),
-    ("rect", 6.4, 4.4, 1.6, 3.6, 0.4),
+    ("rect", 11, 8, 10, 48, 2.5),
+    ("poly", [(21, 31), (43, 8), (55, 8), (21, 43)]),
+    ("poly", [(21, 33), (55, 56), (43, 56), (21, 45)]),
 )
 
 
 def _svg_shapes() -> str:
-    out = []
+    parts = []
     for shape in MARK_SHAPES:
         if shape[0] == "rect":
-            _, x, y, w, h, rx = shape
-            out.append(
-                f'<rect x="{_x(x)}" y="{_x(y)}" width="{w * UNIT}" height="{h * UNIT}" rx="{rx}"/>'
-            )
+            _, x, y, width, height, radius = shape
+            parts.append(f'<rect x="{x}" y="{y}" width="{width}" height="{height}" rx="{radius}"/>')
         else:
-            points = " ".join(f"{_x(a)} {_x(b)}" for a, b in shape[1])
-            out.append(f'<path d="M{points} Z"/>')
-    return "".join(out)
+            points = " ".join(f"{x} {y}" for x, y in shape[1])
+            parts.append(f'<path d="M{points} Z"/>')
+    return "".join(parts)
 
 
 def mark_svg(color: str = "currentColor") -> str:
+    """Marque seule, pour l'en-tete et le favicon."""
+
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {MARK_SIZE} {MARK_SIZE}" '
         f'role="img" aria-label="Kaaru"><g fill="{color}">{_svg_shapes()}</g></svg>'
     )
 
 
-def lockup_svg(word: str, color: str = "currentColor") -> str:
-    """Marque et mot sur une ligne, boite de 240x64."""
-
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 64" role="img" aria-label="{word}">'
-        f'<g fill="{color}">{_svg_shapes()}</g>'
-        f'<text x="76" y="47" fill="{color}" font-size="38" letter-spacing="-1.2">{word}</text>'
-        "</svg>"
-    )
-
-
-def mark_png(size: int = 512, fg: str = "#14281d", bg: str = "#f4f1ea") -> bytes:
+def mark_png(size: int = 512, fg: str = "#1C4034", bg: str = "#F6F2E7") -> bytes:
     """Favicon carre. Fond plein : une marque sans fond disparait dans les
     onglets sombres, et un favicon doit se lire a 16 px."""
 
@@ -75,22 +56,22 @@ def mark_png(size: int = 512, fg: str = "#14281d", bg: str = "#f4f1ea") -> bytes
     side = size * scale
     canvas = Image.new("RGB", (side, side), bg)
     draw = ImageDraw.Draw(canvas)
-    k = side * 0.58 / MARK_SIZE
-    dx = (side - MARK_SIZE * k) / 2
+    factor = side * 0.62 / MARK_SIZE
+    offset = (side - MARK_SIZE * factor) / 2
 
-    def px(v: float) -> float:
-        return dx + v * k
+    def place(value: float) -> float:
+        return offset + value * factor
 
     for shape in MARK_SHAPES:
         if shape[0] == "rect":
-            _, x, y, w, h, rx = shape
+            _, x, y, width, height, radius = shape
             draw.rounded_rectangle(
-                [px(_x(x)), px(_x(y)), px(_x(x + w)), px(_x(y + h))],
-                radius=rx * k,
+                [place(x), place(y), place(x + width), place(y + height)],
+                radius=radius * factor,
                 fill=fg,
             )
         else:
-            draw.polygon([(px(_x(a)), px(_x(b))) for a, b in shape[1]], fill=fg)
+            draw.polygon([(place(x), place(y)) for x, y in shape[1]], fill=fg)
 
     out = io.BytesIO()
     canvas.resize((size, size), Image.Resampling.LANCZOS).save(out, format="PNG", optimize=True)
@@ -101,7 +82,6 @@ if __name__ == "__main__":  # pragma: no cover - generation ponctuelle
     import pathlib
 
     here = pathlib.Path(__file__).parent
-    (here / "kaaru-mark.svg").write_text(mark_svg("#14281d"), encoding="utf-8")
-    (here / "kaaru-lockup.svg").write_text(lockup_svg("Kaaru", "#14281d"), encoding="utf-8")
+    (here / "kaaru-mark.svg").write_text(mark_svg("#1C4034"), encoding="utf-8")
     (here / "favicon.png").write_bytes(mark_png(256))
     print("assets ecrits dans", here)
