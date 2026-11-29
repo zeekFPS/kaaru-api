@@ -18,7 +18,7 @@ import logging
 import uuid
 from collections import Counter
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 from .config import Settings
 from .models import DayCount, Link, LinkStats, ScanEvent
@@ -108,6 +108,22 @@ class MemoryRepository:
             top_countries=[{"country": k, "scans": v} for k, v in state.get("countries", Counter()).most_common(5)],
             recent=recent[:10],
         )
+
+
+class _DeletionHandle:
+    """Rend la suppression d'un message appelable.
+
+    `azure.storage.queue` renvoie des `QueueMessage` qui ne savent pas se
+    supprimer : il faut rappeler le client avec le message recu. Le worker ne
+    connait que cette interface `()` : il ne voit jamais le client.
+    """
+
+    def __init__(self, queue: Any, message: Any) -> None:
+        self._queue = queue
+        self._message = message
+
+    def __call__(self) -> None:
+        self._queue.delete_message(self._message)
 
 
 class AzureRepository:
@@ -258,10 +274,16 @@ class AzureRepository:
             max_messages=max_messages, visibility_timeout=120, messages_per_page=max_messages
         ):
             try:
-                out.append((message, ScanEvent.model_validate_json(message.content)))
+                event = ScanEvent.model_validate_json(message.content)
             except Exception:
                 log.exception("message de file illisible, supprime")
                 self.queue.delete_message(message)
+                continue
+            # Un QueueMessage ne porte pas de methode delete : c'est le client
+            # qui supprime, en repassant le message recu. Sans ce detail les
+            # messages reapparaissent a chaque expiration de la visibilite et
+            # chaque scan est recompte toutes les deux minutes.
+            out.append((_DeletionHandle(self.queue, message), event))
         return out
 
     # --- agregats ------------------------------------------------------
