@@ -78,11 +78,18 @@ def editor() -> FileResponse:
 
 
 @app.get("/favicon.svg", include_in_schema=False)
-@app.get("/favicon.ico", include_in_schema=False)
-def favicon() -> Response:
+def favicon_svg() -> Response:
     """Marque Kaaru, generee depuis app.brand : jamais un fichier recopie a la main."""
 
     return Response(mark_svg("#14281d"), media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon_ico() -> Response:
+    """Repli pour les clients qui demandent encore /favicon.ico : un PNG de 64 px,
+    pas un SVG annonce comme une icone Windows."""
+
+    return Response(mark_png(64), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/mark.png", include_in_schema=False)
