@@ -337,8 +337,10 @@
   @media (max-width: 640px) {
     .wrap { width: calc(100% - 2rem); }
     .masthead .wrap { height: 64px; }
-    nav.main { gap: 1rem; }
-    nav.main a { font-size: 11px; letter-spacing: 0.06em; }
+    nav.main { gap: 1.1rem; }
+    nav.main a { font-size: 11px; letter-spacing: 0.06em; white-space: nowrap; }
+    /* Sur un telephone l'accueil est la bibliotheque : le doublon part. */
+    nav.main a[data-nav="lib"] { display: none; }
     table.rows th:nth-child(3), table.rows td:nth-child(3) { display: none; }
     table.rows th:nth-child(4), table.rows td:nth-child(4) { display: none; }
     .row-2, .swatches { grid-template-columns: 1fr; }
