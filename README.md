@@ -42,7 +42,7 @@ Documentation interactive : `/docs`.
 ## Tests
 
 ```bash
-pytest -v        # 29 tests, aucun service externe
+pytest -v        # 42 tests, aucun service externe
 ruff check app tests
 ```
 
